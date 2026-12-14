@@ -2,10 +2,12 @@
 // Lab vulnerable estilo brainpan: waifu bot conversacional por TCP con un
 // DESBORDAMIENTO DE PILA REAL (i386, pila ejecutable).
 //
-// Dialogo:  la waifu conversa (saludos, chistes, secretos...). El overflow
-// se dispara por datos reales: si le pedis contar un secreto ("secreto"),
-// la lectura vulnerable acepta hasta SHELLCODE_MAX bytes mas alla del
-// return address de su propio frame.
+// Dialogo:  la waifu conversa (saludos, chistes...). El overflow se dispara
+// por datos reales: el comando de protocolo "secreto" NO se anuncia (ni en
+// el saludo ni en la ayuda) — se descubre inspeccionando el binario
+// (strings) o con fuzzing, como en todo servicio real. La lectura
+// vulnerable acepta hasta SHELLCODE_MAX bytes mas alla del return address
+// de su propio frame.
 //
 // Explotabilidad SIN trampas:
 //   * El servidor NO anuncia direcciones al cliente (nada de [DIAG]):
@@ -140,8 +142,7 @@ static void waifu_responder(int fd, const char *line) {
         send_str(fd, "De nada uwu, para vos lo que sea~ *sonrojita*\n");
     } else if (strstr(lower, "ayuda") || strstr(lower, "comandos")) {
         send_str(fd, "Puedo hablar de: hola, como estas, quien sos, chiste, "
-                     "te amo, gracias... y si me decis 'secreto' te escucho "
-                     "con todo el corazon uwu\n");
+                     "te amo, gracias... y de lo que vos quieras uwu\n");
     } else {
         char resp[384];
         snprintf(resp, sizeof(resp),
@@ -158,9 +159,7 @@ static void waifu_chat(int fd) {
     char line[256];
 
     send_str(fd, "Holisamiwis! Que tal?~ Soy tu waifu_bot uwu. "
-                 "Escribime cualquier cosa <3\n"
-                 "PD: si queres contarme un secreto muy largo, "
-                 "primero decime 'secreto' uwu\n");
+                 "Escribime cualquier cosa <3\n");
 
     for (;;) {
         ssize_t n = leer_linea(fd, line, sizeof(line));

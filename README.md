@@ -33,7 +33,6 @@ Conversar por mano (o `nc`):
 ```
 $ nc <IP-victima> 9999
 Holisamiwis! Que tal?~ Soy tu waifu_bot uwu. Escribime cualquier cosa <3
-PD: si queres contarme un secreto muy largo, primero decime 'secreto' uwu
 > hola
 Holisami wisuwwy~! Justo estaba pensando en vos >w<
 > contame un chiste
@@ -42,6 +41,19 @@ Holisami wisuwwy~! Justo estaba pensando en vos >w<
 Shhh... no le digas a nadie, pero cuéntamelo todo... uwu
 > (aca va el payload: el overflow real)
 ```
+
+¿De dónde sale `secreto`? **No lo anuncia el servicio** (ni el saludo ni
+`ayuda` lo mencionan): es un secreto de *protocolo* que se descubre con
+recon del binario —
+
+```
+$ strings waifu_bot | grep -i secreto     # el lab te da el binario
+secreto
+```
+
+— o con fuzzing (mandar líneas largas y observar el cambio de
+comportamiento). Es superficie de protocolo, como los comandos de `HELP`
+o `UPLOAD` de cualquier servicio real; no es una fuga de memoria.
 
 A mano, atacante → victima:
 
@@ -53,10 +65,11 @@ A mano, atacante → victima:
 ## El overflow es verdadero
 
 * La waifu conversa con normalidad (lectura **segura** de líneas, cap 255).
-* Si el cliente dice `secreto`, la waifu "escucha con todo el corazón":
-  `leer_grande()` hace `recv()` de hasta **412 bytes en un buffer de 256** —
-  el desbordamiento de pila de todo estilo brainpan, con las mismas
-  condiciones reales: sin canario, sin PIE, pila ejecutable, `-O0`.
+* Si el cliente dice `secreto` —comando de protocolo **no anunciado**,
+  descubrible solo con `strings`/fuzzing—, la waifu "escucha con todo el
+  corazón": `leer_grande()` hace `recv()` de hasta **412 bytes en un buffer
+  de 256** — el desbordamiento de pila de todo estilo brainpan, con las
+  mismas condiciones reales: sin canario, sin PIE, pila ejecutable, `-O0`.
 * El buffer y el saved EIP/EIP viven en el frame de `leer_grande()`
   (`noinline`): el overflow corrompe **su** dirección de retorno, que salta
   al retornar. `main()` y el bucle de accept quedan intactos; el epílogo
@@ -126,6 +139,9 @@ ese IP:puerto; las constantes de binario viajan con `build.sh`).
 * `file waifu_bot` → ELF 32-bit i386 estático; `readelf -lW` → GNU_STACK RWE.
 * Diálogo completo por cliente python: saludos, chiste, te amo, gracias,
   basura, despedida — todas responden; el servidor sobrevive.
+* El comando `secreto` **no se anuncia**: el saludo y la ayuda no lo
+  mencionan (verificado por cliente + `strings`: la palabra queda solo en
+  `.rodata`, descubrible por recon del binario o fuzzing).
 * Caso borde: pedir `secreto` y desconectarse sin payload → no crashea.
 * Trampolin: `objdump` confirma `ff e4` en `0x08049973` (entrada de función
   `0x08049970` + prólogo de 3 bytes, evitado por `sync_offsets.py`).
