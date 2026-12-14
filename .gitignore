@@ -1,0 +1,7 @@
+# artefactos de runtime (los genera el servicio; no son parte del repo)
+waifu_bot.log
+.waifu_bot.lock
+
+# python
+__pycache__/
+*.pyc
